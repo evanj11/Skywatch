@@ -1,0 +1,42 @@
+{
+  "_comment": "Edit this file when your gear changes — nothing else in the codebase needs to change. Focal lengths/apertures in mm, sensor dims in mm.",
+
+  "camera": {
+    "name": "Sony a7III",
+    "sensor_width_mm": 35.6,
+    "sensor_height_mm": 23.8,
+    "modified": false
+  },
+
+  "optics": [
+    {
+      "name": "Meade SN-10 (LXD55)",
+      "type": "telescope",
+      "focal_length_mm": 1016,
+      "aperture_mm": 254,
+      "focal_ratio": 4.0
+    },
+    {
+      "name": "Sony FE 100-400mm f/4.5-5.6 GM",
+      "type": "zoom_lens",
+      "focal_length_min_mm": 100,
+      "focal_length_max_mm": 400,
+      "focal_ratio": 4.5
+    },
+    {
+      "name": "Sigma 50mm f/1.4",
+      "type": "prime_lens",
+      "focal_length_mm": 50,
+      "focal_ratio": 1.4
+    }
+  ],
+
+  "filters": [],
+
+  "mount": {
+    "name": "Meade LXD55",
+    "guided_max_sub_s": 300,
+    "unguided_max_sub_s": 30,
+    "notes": "ASIAIR available for guiding. Unguided limit is a conservative starting point for this mount's periodic error — adjust based on what you actually see in subs."
+  }
+}

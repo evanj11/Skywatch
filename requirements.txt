@@ -1,0 +1,9 @@
+astropy
+astroplan
+geocoder
+openmeteo_requests
+requests_cache
+retry_requests
+pytz
+numpy
+pandas

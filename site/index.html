@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skywatch</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --bg-panel: #12182b;
+    --line: #232b45;
+    --text: #dfe6f5;
+    --text-dim: #8993ad;
+    --accent: #5fd0c7;
+    --warn: #e0a458;
+    --bad: #d9686b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  header { margin-bottom: 24px; }
+  h1 {
+    font-size: 1.6rem;
+    letter-spacing: 0.02em;
+    margin: 0 0 4px;
+  }
+  .sub { color: var(--text-dim); font-size: 0.85rem; font-family: "SF Mono", Menlo, monospace; }
+
+  .search {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 1rem;
+    margin: 20px 0;
+  }
+  .search:focus { outline: none; border-color: var(--accent); }
+
+  .night {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .night-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .date { font-weight: 600; font-size: 1.05rem; }
+  .score {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .score.good { color: var(--accent); }
+  .score.mid { color: var(--warn); }
+  .score.bad { color: var(--bad); }
+
+  .meta {
+    color: var(--text-dim);
+    font-size: 0.82rem;
+    font-family: "SF Mono", Menlo, monospace;
+    margin-bottom: 10px;
+    display: flex; flex-wrap: wrap; gap: 10px 18px;
+  }
+  .meta span b { color: var(--text); font-weight: 500; }
+
+  .best-target {
+    font-size: 0.9rem;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .best-target .label { color: var(--text-dim); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 5px 6px; border-top: 1px solid var(--line); }
+  th { color: var(--text-dim); font-weight: 500; }
+  .tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+  }
+  .interference-none, .interference-low { color: var(--accent); }
+  .interference-moderate { color: var(--warn); }
+  .interference-high { color: var(--bad); }
+  .setup { font-size: 0.78rem; }
+  .setup-sub { color: var(--text-dim); }
+
+  .hidden { display: none; }
+  .empty { color: var(--text-dim); font-size: 0.9rem; padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Skywatch</h1>
+    <div class="sub" id="loc-line">loading…</div>
+  </header>
+
+  <input class="search" id="search" placeholder="Search a target (e.g. M31, Andromeda)…" />
+
+  <div id="nights"></div>
+  <div class="empty hidden" id="empty">No targets match that search.</div>
+</div>
+
+<script>
+async function load() {
+  const res = await fetch('data.json', { cache: 'no-store' });
+  const data = await res.json();
+
+  document.getElementById('loc-line').textContent =
+    `${data.location.name} · updated ${new Date(data.generated_at_utc).toLocaleString()}`;
+
+  const container = document.getElementById('nights');
+  const searchInput = document.getElementById('search');
+
+  function scoreClass(score) {
+    if (score >= 65) return 'good';
+    if (score >= 35) return 'mid';
+    return 'bad';
+  }
+
+  function render(filterText) {
+    const q = (filterText || '').trim().toLowerCase();
+    container.innerHTML = '';
+    let anyVisible = false;
+
+    data.nights.forEach(night => {
+      const targets = night.targets
+        .filter(t => !q || t.target.toLowerCase().includes(q))
+        .sort((a, b) => b.hours_above_30deg - a.hours_above_30deg);
+
+      if (q && targets.length === 0) return;
+      anyVisible = true;
+
+      const rows = targets.map(t => `
+        <tr>
+          <td>${t.target}</td>
+          <td>${t.in_season ? 'yes' : 'no'}</td>
+          <td>${t.hours_above_30deg}h</td>
+          <td>${t.max_altitude_deg}°</td>
+          <td class="interference-${t.moon_interference}">${t.moon_interference}</td>
+          <td class="setup">${t.gear ? `${t.gear.recommended_optic}${t.gear.optic_setting ? ' @ ' + t.gear.optic_setting : ''}<br><span class="setup-sub">${t.gear.suggested_sub_length_s}s subs · ${t.gear.framing}</span>` : '—'}</td>
+        </tr>`).join('');
+
+      const el = document.createElement('div');
+      el.className = 'night';
+      el.innerHTML = `
+        <div class="night-head">
+          <div class="date">${night.night_of}</div>
+          <div class="score ${scoreClass(night.score)}">${night.score}</div>
+        </div>
+        <div class="meta">
+          <span>cloud <b>${night.cloud_cover_avg?.toFixed?.(0) ?? '—'}%</b></span>
+          <span>dew risk <b>${night.dew_risk ?? '—'}</b></span>
+          <span>moon <b>${night.moon_illumination_pct ?? '—'}%</b></span>
+        </div>
+        <div class="best-target"><span class="label">Best target:</span> ${night.best_target ?? '—'}</div>
+        ${targets.length ? `
+        <table>
+          <thead><tr><th>Target</th><th>In season</th><th>Hrs &gt;30°</th><th>Max alt</th><th>Moon</th><th>Setup</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>` : ''}
+      `;
+      container.appendChild(el);
+    });
+
+    document.getElementById('empty').classList.toggle('hidden', anyVisible);
+  }
+
+  render('');
+  searchInput.addEventListener('input', e => render(e.target.value));
+}
+
+load().catch(err => {
+  document.getElementById('nights').innerHTML =
+    `<div class="empty">Couldn't load data.json: ${err.message}</div>`;
+});
+</script>
+</body>
+</html>

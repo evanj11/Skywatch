@@ -1,11 +1,17 @@
 """Composite 0-100 'how good is this night' score, plus a best-target pick."""
 
 
+def _or_default(value, default):
+    """Like dict.get with a default, but also covers keys present with an
+    explicit None value (e.g. weather data unavailable for that window)."""
+    return default if value is None else value
+
+
 def score_night(night: dict, target_visibilities: list[dict]) -> dict:
-    cloud = night.get("cloud_cover_avg", 100.0)
-    precip = night.get("precipitation_probability_avg", 100.0)
+    cloud = _or_default(night.get("cloud_cover_avg"), 100.0)
+    precip = _or_default(night.get("precipitation_probability_avg"), 100.0)
     dew_penalty = {"low": 0, "moderate": 10, "high": 25}.get(night.get("dew_risk"), 15)
-    moon_illum = night.get("moon_illumination_pct", 100.0)
+    moon_illum = _or_default(night.get("moon_illumination_pct"), 100.0)
 
     # Start at 100, subtract penalties. Cloud cover matters most.
     score = 100.0

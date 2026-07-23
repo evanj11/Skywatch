@@ -1,6 +1,7 @@
 """Per-night astronomical report: twilight times, moon info, weather stats
 for the dark-sky window. Cleaned-up/multi-night version of the notebook's
 NightReport() (which produced an awkward 2-row DataFrame for a single night)."""
+import math
 import pandas as pd
 import astropy.units as u
 from astropy.time import Time
@@ -35,15 +36,29 @@ def _weather_window_stats(weather_df: pd.DataFrame, start: pd.Timestamp, end: pd
     window = weather_df[(weather_df["date"] >= start) & (weather_df["date"] <= end)]
     if window.empty:
         return {}
+
+    def _safe(value):
+        """NaN/inf are invalid JSON tokens — Open-Meteo occasionally has gaps
+        for far-out forecast hours, which propagate to NaN here. Convert to
+        None (-> JSON null) instead of writing an unparseable file."""
+        try:
+            f = float(value)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) else None
+
     stats = {}
     for col in ["cloud_cover", "cloud_cover_low", "cloud_cover_high", "visibility",
                 "precipitation_probability", "relative_humidity_2m"]:
-        stats[f"{col}_avg"] = float(window[col].mean())
-        stats[f"{col}_max"] = float(window[col].max())
-        stats[f"{col}_min"] = float(window[col].min())
-    stats["temperature_2m_avg"] = float(window["temperature_2m"].mean())
-    stats["dew_point_2m_avg"] = float(window["dew_point_2m"].mean())
-    stats["dew_risk"] = dew_risk(stats["temperature_2m_avg"], stats["dew_point_2m_avg"])
+        stats[f"{col}_avg"] = _safe(window[col].mean())
+        stats[f"{col}_max"] = _safe(window[col].max())
+        stats[f"{col}_min"] = _safe(window[col].min())
+    stats["temperature_2m_avg"] = _safe(window["temperature_2m"].mean())
+    stats["dew_point_2m_avg"] = _safe(window["dew_point_2m"].mean())
+    if stats["temperature_2m_avg"] is not None and stats["dew_point_2m_avg"] is not None:
+        stats["dew_risk"] = dew_risk(stats["temperature_2m_avg"], stats["dew_point_2m_avg"])
+    else:
+        stats["dew_risk"] = None
     return stats
 
 
@@ -53,12 +68,12 @@ def nightly_reports(observer: Observer, weather_df: pd.DataFrame, n_nights: int 
     now = Time.now()
 
     for d in range(n_nights):
-        noon = now + (d + 0.5) * u.day  # local-ish anchor so 'next' finds tonight's events
-        sunset = observer.sun_set_time(noon, which="next")
+        anchor = now + d * u.day
+        sunset = observer.sun_set_time(anchor, which="next")
         sunrise = observer.sun_rise_time(sunset, which="next")
-        civil_start = observer.twilight_evening_civil(noon, which="next")
-        nautical_start = observer.twilight_evening_nautical(noon, which="next")
-        astro_start = observer.twilight_evening_astronomical(noon, which="next")
+        civil_start = observer.twilight_evening_civil(anchor, which="next")
+        nautical_start = observer.twilight_evening_nautical(anchor, which="next")
+        astro_start = observer.twilight_evening_astronomical(anchor, which="next")
         astro_end = observer.twilight_morning_astronomical(sunset, which="next")
         nautical_end = observer.twilight_morning_nautical(sunset, which="next")
         civil_end = observer.twilight_morning_civil(sunset, which="next")
